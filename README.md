@@ -49,4 +49,4 @@ python tools/make_levels.py --training 30 --real 30
 
 ## Data and license
 
-Code is MIT. Scans and layer meshes come from the [Vesuvius Challenge open data](https://scrollprize.org/data) and stay under its terms; the level images in `public/levels/` are derived from them.
+Code is MIT. Scans and layer meshes come from the [Vesuvius Challenge open data](https://scrollprize.org/data) and are [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) unless noted otherwise. The level images in `public/levels/` are cropped and recoloured from them, so the same license applies: no commercial use.
