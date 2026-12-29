@@ -26,8 +26,10 @@ REAL = dict(scroll="PHerc0125", volume="20250821151825", level=0,
             key="PHerc0125/volumes/20250821151825-9.362um-1.2m-113keV-masked.zarr")
 
 
-def to_image(crop):
-    inside = crop[crop > 0]
+def to_image(crop, reference=None):
+    """8-bit contrast stretch, using the range of the reference crop if given."""
+    inside = crop if reference is None else reference
+    inside = inside[inside > 0]
     lo, hi = np.percentile(inside, [2, 99.6])
     return (np.clip((crop.astype(float) - lo) / (hi - lo), 0, 1) * 255).astype(np.uint8)
 

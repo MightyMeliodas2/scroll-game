@@ -38,6 +38,7 @@ To cut new levels from the public data:
 ```sh
 pip install -r tools/requirements.txt
 python tools/make_levels.py --training 30 --real 30
+python tools/make_depth.py      # the slices above and below each level
 ```
 
 ## What is not proven yet
@@ -45,7 +46,7 @@ python tools/make_levels.py --training 30 --real 30
 - No exported constraint has been tested in a spiral fit.
 - PHerc. 125 is packed much tighter than the training scroll, so training accuracy may not carry over.
 - Real starting points are picked automatically and have not been checked by a person.
-- Each level is a single flat slice. Players cannot yet scroll through depth to resolve a hard spot.
+- Players can look about 0.3 mm above and below the slice they trace. Whether that makes traces more accurate has not been measured.
 
 ## Data and license
 

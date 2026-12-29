@@ -13,30 +13,38 @@ const save = store.get('save', { id: null, clean: 0, played: 0, train: 0, real: 
 save.id ??= Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
 const persist = () => store.set('save', save);
 
-const { size: SIZE, radius: RADIUS, levels } = await (await fetch('levels/levels.json')).json();
+const { size: SIZE, radius: RADIUS, levels, depth: DEPTH } = await (await fetch('levels/levels.json')).json();
 const training = levels.filter(l => l.kind === 'training').sort((a, b) => a.difficulty - b.difficulty || b.gap - a.gap);
 const unread = levels.filter(l => l.kind === 'real');
 const images = new Map();
-function image(level) {
-  if (!images.has(level.id)) {
+function image(level, kind = '') {
+  const key = level.id + kind;
+  if (!images.has(key)) {
     const im = new Image();
-    im.src = `levels/${level.id}.webp`;
-    images.set(level.id, im);
+    im.src = `levels/${key}.webp`;
+    images.set(key, im);
+    // Depth sheets are large once decoded, so keep only the last few.
+    const sheets = [...images.keys()].filter(k => k.endsWith('-depth'));
+    if (sheets.length > 3) images.delete(sheets[0]);
   }
-  return images.get(level.id);
+  return images.get(key);
 }
+const ready = im => im?.complete && im.naturalWidth > 0;
+const HALF = (DEPTH.grid ** 2 - 1) / 2;
 
 let level, img, path = [], state = 'menu', mode = 'training', zoom = 3, cam = [256, 256];
+let sheet, peek = 0, peekTo = 0, sliding = false, scrolled = 0;     // depth, in tiles from the traced slice
 let pointer = null, backing = false, startedAt = 0, room = null;
 const keys = new Set();
 
 function load(l) {
-  level = l; img = image(l);
+  level = l; img = image(l); sheet = image(l, '-depth');
+  peek = peekTo = 0; sliding = false;
   path = [l.start.slice()]; cam = l.start.slice(); startedAt = 0;
   pointer = null; backing = false; keys.clear();
   state = 'play';
   $('menu').hidden = $('result').hidden = true;
-  $('hud').hidden = $('tools').hidden = false;
+  $('hud').hidden = $('tools').hidden = $('depth').hidden = false;
   $('where').textContent = l.kind === 'real' ? 'PHerc. 125, unread' : 'Training, PHerc. 1667';
   $('hint').textContent = 'Hold and steer the blue dot along its layer';
   view.focus({ preventScroll: true });
@@ -55,14 +63,14 @@ function start(m) {
 function menu() {
   state = 'menu'; leaveRoom();
   $('menu').hidden = false;
-  $('result').hidden = $('hud').hidden = $('tools').hidden = true;
+  $('result').hidden = $('hud').hidden = $('tools').hidden = $('depth').hidden = true;
   const open = save.clean >= NEED;
   $('real').hidden = !open;
   $('play').textContent = open ? 'Train' : save.played ? 'Keep training' : 'Play';
   $('tally').textContent = open
     ? `${save.traces.length} ${save.traces.length === 1 ? 'trace' : 'traces'} made on the unread scroll.`
     : `${NEED - save.clean} clean ${NEED - save.clean === 1 ? 'run' : 'runs'} to go before you can trace a scroll nobody has read.`;
-  level = training[4]; img = image(level); path = []; cam = [256, 256];
+  level = training[4]; img = image(level); path = []; cam = [256, 256]; peek = peekTo = 0;
 }
 
 function finish() {
@@ -70,7 +78,7 @@ function finish() {
   const seconds = (performance.now() - startedAt) / 1000;
   const trace = path.map(p => p.map(v => Math.round(Math.max(0, Math.min(SIZE, v)) * 10) / 10));
   send(trace, seconds);
-  $('hud').hidden = $('tools').hidden = true;
+  $('hud').hidden = $('tools').hidden = $('depth').hidden = true; peek = peekTo = 0;
   $('result').hidden = false;
   $('copy').hidden = true;
   $('again').hidden = !!room;
@@ -126,26 +134,53 @@ function joinRoom(code, name) {
 
 // ---- Steering
 const at = e => [e.clientX, e.clientY];
-view.addEventListener('pointerdown', e => { if (state !== 'play') return; view.setPointerCapture(e.pointerId); pointer = at(e); });
+view.addEventListener('pointerdown', e => { if (state !== 'play') return; view.setPointerCapture(e.pointerId); pointer = at(e); if (!sliding) peekTo = 0; });
 view.addEventListener('pointermove', e => { if (pointer) pointer = at(e); });
 for (const t of ['pointerup', 'pointercancel']) view.addEventListener(t, () => { pointer = null; });
 const ARROWS = { ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1], ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0] };
 view.addEventListener('keydown', e => {
   if (ARROWS[e.key]) { keys.add(e.key); e.preventDefault(); }
+  if (e.key === 'q' || e.key === 'e') { sliding = true; peekTo = clampPeek(peekTo + (e.key === 'e' ? .5 : -.5)); }
   if (e.key === 'Backspace') { backing = true; e.preventDefault(); }
 });
-addEventListener('keyup', e => { keys.delete(e.key); if (e.key === 'Backspace') backing = false; });
-addEventListener('blur', () => { keys.clear(); pointer = null; backing = false; });
+addEventListener('keyup', e => { keys.delete(e.key); if (e.key === 'q' || e.key === 'e') endPeek(); if (e.key === 'Backspace') backing = false; });
+addEventListener('blur', () => { endPeek(); keys.clear(); pointer = null; backing = false; });
 $('back').addEventListener('pointerdown', e => { $('back').setPointerCapture(e.pointerId); backing = true; });
 for (const t of ['pointerup', 'pointercancel']) $('back').addEventListener(t, () => { backing = false; });
 $('back').addEventListener('contextmenu', e => e.preventDefault());
 $('back').addEventListener('click', e => { if (e.detail === 0) rewind(24); });
+
+// Depth: look through the scan, then spring back to the slice being traced.
+const clampPeek = v => Math.max(-HALF, Math.min(HALF, v));
+function endPeek() { sliding = false; peekTo = 0; }
+const slider = $('depth');
+const slideTo = e => { const b = slider.getBoundingClientRect(); peekTo = clampPeek(((e.clientY - b.top - 26) / (b.height - 52) * 2 - 1) * HALF); };
+slider.addEventListener('pointerdown', e => { slider.setPointerCapture(e.pointerId); sliding = true; pointer = null; slideTo(e); });
+slider.addEventListener('pointermove', e => { if (slider.hasPointerCapture(e.pointerId)) slideTo(e); });
+for (const t of ['pointerup', 'pointercancel']) slider.addEventListener(t, endPeek);
+slider.addEventListener('keydown', e => {
+  const by = { ArrowDown: .5, ArrowRight: .5, ArrowUp: -.5, ArrowLeft: -.5 }[e.key];
+  if (by) { sliding = true; peekTo = clampPeek(peekTo + by); e.preventDefault(); e.stopPropagation(); }
+});
+slider.addEventListener('keyup', endPeek);
+view.addEventListener('wheel', e => {
+  if (state !== 'play') return;
+  e.preventDefault(); sliding = true; scrolled = performance.now();
+  peekTo = clampPeek(peekTo + Math.sign(e.deltaY) * .5);
+}, { passive: false });
 
 function rewind(px) {
   while (path.length > 1 && px > 0) { px -= dist(path.at(-1), path.at(-2)); path.pop(); }
 }
 
 function steer(dt) {
+  if (scrolled && (performance.now() - scrolled > 900 || pointer || keys.size)) { scrolled = 0; endPeek(); }
+  peek += (peekTo - peek) * Math.min(1, dt * 14);
+  if (Math.abs(peek - peekTo) < .02) peek = peekTo;
+  $('knob').style.top = `${(peek / HALF + 1) * 50}%`;
+  slider.setAttribute('aria-valuenow', Math.round(peek * 10) / 10);
+  $('peeking').hidden = !peek;
+  if (sliding || Math.abs(peek) > .15) return;      // tracing only happens on its own slice
   if (backing) return rewind(150 * dt);
   let v = [0, 0];
   if (pointer) {
@@ -187,13 +222,25 @@ function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#4a0e10'; ctx.fillRect(0, 0, w, h);
   ctx.translate(w / 2, h / 2); ctx.scale(zoom, zoom); ctx.translate(-cam[0], -cam[1]);
-  if (img?.complete && img.naturalWidth) ctx.drawImage(img, 0, 0, SIZE, SIZE);
+  if (ready(img)) ctx.drawImage(img, 0, 0, SIZE, SIZE);
+  if (peek && ready(sheet)) {
+    // Blend the two nearest slices so layers appear to move instead of jump.
+    const t = peek + HALF, i = Math.min(DEPTH.grid ** 2 - 2, Math.floor(t));
+    for (const [k, a] of [[i, 1], [i + 1, t - i]]) {
+      if (!a) continue;
+      ctx.globalAlpha = a;
+      ctx.drawImage(sheet, k % DEPTH.grid * SIZE, Math.floor(k / DEPTH.grid) * SIZE, SIZE, SIZE, 0, 0, SIZE, SIZE);
+    }
+    ctx.globalAlpha = 1;
+  }
   if (state === 'menu') return;
   ctx.beginPath(); ctx.rect(-900, -900, 2400, 2400); ctx.moveTo(SIZE / 2 + RADIUS, SIZE / 2); ctx.arc(SIZE / 2, SIZE / 2, RADIUS, 0, 7, true);
   ctx.fillStyle = '#4a0e10d9'; ctx.fill();
   const u = 1 / zoom;
   if (state === 'done' && level.truth) { line(ctx, level.truth, '#4a0e10', 15 * u); line(ctx, level.truth, '#f4b63f', 11 * u); }
+  if (peek) ctx.globalAlpha = .45;
   if (path.length > 1) { if (state === 'play') line(ctx, path, '#fff', 7 * u); line(ctx, path, '#1757d8', 4 * u); }
+  ctx.globalAlpha = 1;
   const p = path.at(-1);
   if (state === 'play') {
     if (path.length === 1) {
@@ -206,7 +253,7 @@ function draw() {
   }
   if (state === 'play') {
     const k = 224 / SIZE; map.setTransform(k, 0, 0, k, 0, 0); map.clearRect(0, 0, SIZE, SIZE);
-    if (img.complete) map.drawImage(img, 0, 0, SIZE, SIZE);
+    if (ready(img)) map.drawImage(img, 0, 0, SIZE, SIZE);
     line(map, path, '#fff', 14); line(map, path, '#1757d8', 9);
     map.beginPath(); map.arc(...p, 13, 0, 7); map.fillStyle = '#1757d8'; map.fill(); map.strokeStyle = '#fff'; map.lineWidth = 6; map.stroke();
   }
@@ -235,5 +282,5 @@ $('friends').onclick = () => { $('join').hidden = false; $('name').focus(); };
 $('join').onsubmit = e => { e.preventDefault(); const c = $('code').value.trim().toUpperCase(), n = $('name').value.trim(); if (c && n) joinRoom(c, n); };
 
 menu();
-if (location.hostname === 'localhost') window.__test = { get level() { return level; }, get state() { return state; }, get path() { return path; }, get save() { return save; } };
+if (location.hostname === 'localhost') window.__test = { get level() { return level; }, get state() { return state; }, get path() { return path; }, get save() { return save; }, get peek() { return peek; } };
 requestAnimationFrame(frame);

@@ -39,6 +39,15 @@ input{background:var(--cream);color:var(--deep);width:100%}
 </style>
 <div id="hud"><div id="info"><b id="where"></b><span id="hint"></span></div><canvas id="map" width="224" height="224" aria-hidden="true"></canvas></div>
 <div id="race" hidden></div>
+<style>
+#depth{position:fixed;right:14px;top:50%;translate:0 -50%;width:60px;height:min(300px,44vh);background:var(--deep);border-radius:30px;padding:26px 0;touch-action:none;cursor:ns-resize}
+#depth>div{position:relative;height:100%;width:4px;margin:auto;background:var(--cream)}
+#depth>div::after{content:"";position:absolute;left:-9px;right:-9px;top:50%;height:2px;background:var(--cream)}
+#knob{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px;border-radius:50%;background:var(--ochre);z-index:1}
+#peeking{position:fixed;inset:auto 0 84px;margin:auto;width:max-content;max-width:calc(100vw - 28px);background:var(--ochre);color:var(--deep);font-weight:700;padding:8px 14px;border-radius:6px;pointer-events:none}
+</style>
+<div id="depth" role="slider" tabindex="0" aria-label="Look through the scan" aria-orientation="vertical" aria-valuemin="-4" aria-valuemax="4" aria-valuenow="0"><div><span id="knob"></span></div></div>
+<div id="peeking" hidden>Let go to keep tracing</div>
 <div id="tools"><button id="back">Hold to back up</button></div>
 <style>
 .panel{position:fixed;inset:auto 0 0;background:var(--red);padding:26px 22px calc(26px + env(safe-area-inset-bottom,0px));max-height:88%;overflow:auto}
@@ -55,7 +64,7 @@ form.row>*{flex:1 1 130px}
 </style>
 <section id="menu" class="panel"><div>
 <h1>Unroll</h1>
-<p>This papyrus burned in 79 AD and can't be opened. Follow one layer through the scan without slipping onto the next.</p>
+<p>This papyrus burned in 79 AD and can't be opened. Follow one layer through the scan without slipping onto the next. When two touch, drag the yellow knob to see where they part.</p>
 <div class="row"><button class="go" id="play">Play</button><button id="real" hidden>Trace the unread scroll</button><button class="quiet" id="friends" hidden>Race friends</button></div>
 <form class="row" id="join" hidden><input id="name" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="off"><input id="code" maxlength="8" placeholder="Room code" aria-label="Room code" autocomplete="off"><button class="go">Join</button></form>
 <p class="small" id="tally"></p>
