@@ -1,0 +1,9 @@
+{
+  "name": "unroll",
+  "version": "0.1.0",
+  "description": "Browser game for tracing papyrus layers in scans of the sealed Herculaneum scrolls",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.js", "test": "node --test" }
+}

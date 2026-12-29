@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unroll</title>
+<meta name="claude:search" content="Unroll is a steering game played inside CT scans of the sealed Herculaneum scrolls. The player guides a blue marker along one papyrus layer without slipping onto its neighbour, is scored against published expert layers, then traces a scroll nobody has unrolled. Pompeian red and cream, full-screen, for phone or desktop.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Marcellus&display=swap">
+<style>
+:root{color-scheme:dark;--red:#8e281e;--deep:#4a0e10;--cream:#fff6de;--blue:#1757d8;--ochre:#f4b63f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--deep);color:var(--cream);font:500 18px/1.45 "Alegreya Sans",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+#view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;outline:none}
+h1,h2{font-family:Marcellus,Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+button,input{font:700 18px/1 "Alegreya Sans",system-ui,sans-serif;min-height:48px;border-radius:6px;border:0;padding:0 20px}
+button{cursor:pointer;background:var(--cream);color:var(--deep);touch-action:manipulation}
+button.go{background:var(--blue);color:#fff}
+button.quiet{background:transparent;color:var(--cream);box-shadow:inset 0 0 0 2px #fff6de88}
+button:hover{filter:brightness(1.08)}
+:focus-visible{outline:3px solid var(--ochre);outline-offset:2px}
+input{background:var(--cream);color:var(--deep);width:100%}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Scroll scan. Hold and drag, or use the arrow keys, to steer along the layer."></canvas>
+<style>
+#hud{position:fixed;inset:14px 14px auto;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+#info{background:var(--deep);padding:9px 14px;border-radius:6px;max-width:min(330px,calc(100vw - 160px))}
+#info b{display:block;font-size:19px}
+#map{width:112px;height:112px;border-radius:50%;background:var(--deep)}
+#tools{position:fixed;inset:auto 0 18px;display:flex;justify-content:center;gap:10px;pointer-events:none}
+#tools button{pointer-events:auto}
+#race{position:fixed;left:14px;top:92px;width:min(230px,55vw);background:var(--deep);border-radius:6px;padding:8px 12px;font-size:16px;pointer-events:none}
+#race div{display:grid;grid-template-columns:1fr auto;gap:0 8px}
+#race i{grid-column:1/-1;height:5px;background:var(--ochre);width:0;margin:2px 0 6px}
+</style>
+<div id="hud"><div id="info"><b id="where"></b><span id="hint"></span></div><canvas id="map" width="224" height="224" aria-hidden="true"></canvas></div>
+<div id="race" hidden></div>
+<div id="tools"><button id="back">Hold to back up</button></div>
+<style>
+.panel{position:fixed;inset:auto 0 0;background:var(--red);padding:26px 22px calc(26px + env(safe-area-inset-bottom,0px));max-height:88%;overflow:auto}
+.panel>div{max-width:760px;margin:auto;display:grid;gap:14px}
+.panel p{margin:0;max-width:56ch}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+#menu{inset:0;max-height:none;background:linear-gradient(#4a0e1000 0,#4a0e10b0 38%,#4a0e10 66%);display:flex;align-items:flex-end}
+#menu[hidden]{display:none}
+#menu>div{width:100%}
+h1{font-size:clamp(64px,17vw,136px)}
+h2{font-size:clamp(32px,7vw,48px)}
+.small{font-size:16px;opacity:.92}
+form.row>*{flex:1 1 130px}
+</style>
+<section id="menu" class="panel"><div>
+<h1>Unroll</h1>
+<p>This papyrus burned in 79 AD and can't be opened. Follow one layer through the scan without slipping onto the next.</p>
+<div class="row"><button class="go" id="play">Play</button><button id="real" hidden>Trace the unread scroll</button><button class="quiet" id="friends" hidden>Race friends</button></div>
+<form class="row" id="join" hidden><input id="name" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="off"><input id="code" maxlength="8" placeholder="Room code" aria-label="Room code" autocomplete="off"><button class="go">Join</button></form>
+<p class="small" id="tally"></p>
+</div></section>
+<section id="result" class="panel" hidden aria-live="polite"><div>
+<h2 id="verdict"></h2><p id="why"></p>
+<div class="row"><button class="go" id="next">Next</button><button class="quiet" id="again">Try again</button><button class="quiet" id="copy" hidden>Copy my traces</button><button class="quiet" id="home">Menu</button></div>
+</div></section>
+<script type="module" src="game.js"></script>
+</body>
+</html>

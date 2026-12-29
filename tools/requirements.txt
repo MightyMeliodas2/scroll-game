@@ -1,0 +1,9 @@
+imagecodecs
+numpy
+pillow
+requests
+scipy
+tifffile
+zarr>=3
+aiohttp
+fsspec
