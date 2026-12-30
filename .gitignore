@@ -2,3 +2,6 @@ data/
 .cache/
 node_modules/
 __pycache__/
+benchmark/truth.npz
+benchmark/runs/**/*.vcobj*
+benchmark/runs/**/*.ckpt

@@ -43,7 +43,7 @@ python tools/make_depth.py      # the slices above and below each level
 
 ## What is not proven yet
 
-- No exported constraint has been tested in a spiral fit.
+- Simulated traces improved a small spiral fit by 31% ([benchmark](benchmark/README.md)). Traces made by real players have not been tested in one.
 - PHerc. 125 is packed much tighter than the training scroll, so training accuracy may not carry over.
 - Real starting points are picked automatically and have not been checked by a person.
 - Players can look about 0.3 mm above and below the slice they trace. Whether that makes traces more accurate has not been measured.
